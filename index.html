@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SobreCerrado · Licitaciones con ofertas selladas</title>
+<style>
+  :root { --bg:#f5f3ee; --card:#fff; --ink:#1d2433; --muted:#667085; --line:#e4e1d8; --accent:#1f5f4a; --accent2:#e8f1ed; --warn:#9a3412; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--ink); color:#fff; padding:22px 24px; }
+  header h1 { margin:0; font-size:24px; letter-spacing:.3px; }
+  header p { margin:4px 0 0; color:#c9cfdb; font-size:14px; }
+  main { max-width:980px; margin:0 auto; padding:20px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .card h2 { margin:0 0 10px; font-size:17px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .kv { background:#faf9f6; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .kv small { display:block; color:var(--muted); font-size:12px; margin-bottom:3px; }
+  .kv b { font-size:15px; word-break:break-all; }
+  .fase { display:inline-block; padding:4px 10px; border-radius:999px; background:var(--accent2); color:var(--accent); font-weight:600; font-size:13px; }
+  .pasos { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:8px 0 4px; }
+  input, textarea { width:100%; padding:9px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:14px; }
+  textarea { min-height:120px; font-size:12.5px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 14px; font-weight:600; cursor:pointer; margin-top:10px; font-size:14px; }
+  button.sec { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .nota { font-size:12.5px; color:var(--muted); margin-top:8px; }
+  .warn { color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
+  #log { font-family: ui-monospace, Consolas, monospace; font-size:12px; background:#111827; color:#d1fae5; border-radius:8px; padding:10px; min-height:60px; max-height:200px; overflow:auto; white-space:pre-wrap; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>SobreCerrado</h1>
+  <p>Licitación municipal con ofertas selladas sobre Ethereum (Sepolia) · Caso simulado · Fundamentos de Blockchain</p>
+</header>
+<main>
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Licitación</h2>
+      <div class="row">
+        <span id="fase" class="fase">Cargando…</span>
+        <button id="btnConectar">Conectar MetaMask</button>
+      </div>
+    </div>
+    <p class="nota" id="cuenta">Sin billetera conectada (modo solo lectura).</p>
+    <div class="grid" id="datos"></div>
+  </section>
+
+  <section class="pasos">
+    <div class="card">
+      <h2>1 · Firmar las bases</h2>
+      <p class="nota">Al firmar, tu billetera deja registrado en la cadena que aceptaste exactamente esta versión de las bases (se compara su hash).</p>
+      <textarea id="bases" readonly></textarea>
+      <p class="nota">Hash (keccak-256) de este texto: <code id="hashLocal"></code></p>
+      <button id="btnFirmar" disabled>Firmar bases</button>
+    </div>
+
+    <div class="card">
+      <h2>2 · Enviar oferta sellada</h2>
+      <label>Monto ofertado (CLP)</label>
+      <input id="monto" type="number" min="1" placeholder="Ej: 38500000">
+      <label>Antecedentes del proveedor (PDF, opcional) — solo se publica su hash</label>
+      <input id="docs" type="file">
+      <p class="nota">El monto <b>no</b> se envía: se envía un hash del monto + un secreto aleatorio. El secreto se guarda en este navegador y en un comprobante descargable. <span class="warn">Si lo pierdes, no podrás revelar y perderás la garantía.</span></p>
+      <button id="btnOfertar" disabled>Sellar y enviar oferta (+ garantía)</button>
+    </div>
+
+    <div class="card">
+      <h2>3 · Revelar oferta</h2>
+      <p class="nota">Solo durante la apertura. El contrato verifica que el monto y el secreto coincidan con el hash enviado.</p>
+      <label>Monto (CLP)</label>
+      <input id="montoRev" type="number">
+      <label>Secreto (0x…)</label>
+      <input id="secretoRev" placeholder="Se completa solo si ofertaste desde este navegador">
+      <button id="btnRevelar" disabled>Revelar</button>
+    </div>
+
+    <div class="card">
+      <h2>4 · Adjudicar y garantías</h2>
+      <p class="nota">Cualquiera puede adjudicar al terminar la apertura: gana el menor precio dentro del presupuesto y recibe un NFT no transferible como certificado.</p>
+      <div class="row">
+        <button id="btnAdjudicar" disabled>Adjudicar</button>
+        <button id="btnRetirar" class="sec" disabled>Retirar mi garantía</button>
+        <button id="btnCobrar" class="sec" disabled>Cobrar garantías no reveladas (municipio)</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Registro público de oferentes</h2>
+    <table>
+      <thead><tr><th>#</th><th>Oferente</th><th>Hash antecedentes</th><th>Estado</th><th>Monto revelado (CLP)</th></tr></thead>
+      <tbody id="tabla"><tr><td colspan="5">—</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Actividad</h2>
+    <div id="log"></div>
+    <p class="nota">Contrato: <a id="linkEtherscan" target="_blank" rel="noopener"></a></p>
+  </section>
+</main>
+
+<script type="module">
+import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.min.js";
+
+// ======= CONFIGURACION: pega aqui la direccion del contrato desplegado =======
+const DIRECCION_CONTRATO = "0x298d39594A60f446059c48Ac71B66293842179fC";
+// ============================================================================
+const SEPOLIA = "0xaa36a7";
+const RPC_LECTURA = "https://ethereum-sepolia-rpc.publicnode.com";
+const BASES = "BASES DE LICITACIÓN PÚBLICA (CASO SIMULADO) - VERSIÓN 1\nMandante: Municipalidad de Ejemplo.\nObjeto: Reparación de 1.200 m2 de veredas en la Villa Los Aromos.\nPresupuesto máximo: $45.000.000 (IVA incluido).\nGarantía de seriedad de la oferta: 0,001 ETH por oferente, devuelta a quien revele su oferta.\nModalidad: oferta sellada. Cada oferente envía solo el hash de su oferta y la revela en el periodo de apertura.\nCriterio de adjudicación: menor precio dentro del presupuesto. Empate: gana quien reveló primero.\nInadmisibilidad: ofertas sobre el presupuesto máximo o en cero.\nSanción por no revelar: pérdida de la garantía a favor del mandante.\nDatos personales: los antecedentes del proveedor se mantienen fuera de la cadena; solo se registra su hash.";
+const ABI = [{"inputs":[{"internalType":"string","name":"_objeto","type":"string"},{"internalType":"bytes32","name":"_hashBases","type":"bytes32"},{"internalType":"uint256","name":"_presupuestoMaximoCLP","type":"uint256"},{"internalType":"uint256","name":"_garantiaWei","type":"uint256"},{"internalType":"uint256","name":"_minutosOfertas","type":"uint256"},{"internalType":"uint256","name":"_minutosApertura","type":"uint256"},{"internalType":"address","name":"_oraculoPrecio","type":"address"}],"stateMutability":"nonpayable","type":"constructor"},{"inputs":[{"internalType":"address","name":"sender","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"},{"internalType":"address","name":"owner","type":"address"}],"name":"ERC721IncorrectOwner","type":"error"},{"inputs":[{"internalType":"address","name":"operator","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"ERC721InsufficientApproval","type":"error"},{"inputs":[{"internalType":"address","name":"approver","type":"address"}],"name":"ERC721InvalidApprover","type":"error"},{"inputs":[{"internalType":"address","name":"operator","type":"address"}],"name":"ERC721InvalidOperator","type":"error"},{"inputs":[{"internalType":"address","name":"owner","type":"address"}],"name":"ERC721InvalidOwner","type":"error"},{"inputs":[{"internalType":"address","name":"receiver","type":"address"}],"name":"ERC721InvalidReceiver","type":"error"},{"inputs":[{"internalType":"address","name":"sender","type":"address"}],"name":"ERC721InvalidSender","type":"error"},{"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"ERC721NonexistentToken","type":"error"},{"inputs":[],"name":"ReentrancyGuardReentrantCall","type":"error"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"owner","type":"address"},{"indexed":true,"internalType":"address","name":"approved","type":"address"},{"indexed":true,"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"Approval","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"owner","type":"address"},{"indexed":true,"internalType":"address","name":"operator","type":"address"},{"indexed":false,"internalType":"bool","name":"approved","type":"bool"}],"name":"ApprovalForAll","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"oferente","type":"address"},{"indexed":false,"internalType":"bytes32","name":"hashBases","type":"bytes32"}],"name":"BasesFirmadas","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"oferente","type":"address"},{"indexed":false,"internalType":"uint256","name":"monto","type":"uint256"}],"name":"GarantiaDevuelta","type":"event"},{"anonymous":false,"inputs":[{"indexed":false,"internalType":"uint256","name":"monto","type":"uint256"}],"name":"GarantiasCobradas","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"adjudicatario","type":"address"},{"indexed":false,"internalType":"uint256","name":"montoCLP","type":"uint256"}],"name":"LicitacionAdjudicada","type":"event"},{"anonymous":false,"inputs":[],"name":"LicitacionDesierta","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"oferente","type":"address"},{"indexed":false,"internalType":"uint256","name":"montoCLP","type":"uint256"},{"indexed":false,"internalType":"bool","name":"admisible","type":"bool"}],"name":"OfertaRevelada","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"oferente","type":"address"},{"indexed":false,"internalType":"bytes32","name":"compromiso","type":"bytes32"},{"indexed":false,"internalType":"bytes32","name":"hashDocumentos","type":"bytes32"}],"name":"OfertaSellada","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"from","type":"address"},{"indexed":true,"internalType":"address","name":"to","type":"address"},{"indexed":true,"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"Transfer","type":"event"},{"inputs":[],"name":"adjudicar","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[],"name":"adjudicatario","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"approve","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"owner","type":"address"}],"name":"balanceOf","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"_oferente","type":"address"},{"internalType":"uint256","name":"_montoCLP","type":"uint256"},{"internalType":"bytes32","name":"_secreto","type":"bytes32"}],"name":"calcularCompromiso","outputs":[{"internalType":"bytes32","name":"","type":"bytes32"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"cerrada","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"cierreApertura","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"cierreOfertas","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"cobrarGarantiasNoReveladas","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[],"name":"fase","outputs":[{"internalType":"enum SobreCerrado.Fase","name":"","type":"uint8"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"bytes32","name":"_hashBasesLeido","type":"bytes32"}],"name":"firmarBases","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[],"name":"garantia","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"garantiaEnUSDCentavos","outputs":[{"internalType":"uint256","name":"centavos","type":"uint256"},{"internalType":"bool","name":"disponible","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"garantiasNoReveladasCobradas","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"getApproved","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"hashBases","outputs":[{"internalType":"bytes32","name":"","type":"bytes32"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"owner","type":"address"},{"internalType":"address","name":"operator","type":"address"}],"name":"isApprovedForAll","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"","type":"uint256"}],"name":"listaOferentes","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"mejorMonto","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"mejorOferente","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"municipio","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"name","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"numeroOferentes","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"objeto","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"oferentes","outputs":[{"internalType":"bool","name":"firmoBases","type":"bool"},{"internalType":"bytes32","name":"compromiso","type":"bytes32"},{"internalType":"bytes32","name":"hashDocumentos","type":"bytes32"},{"internalType":"uint256","name":"montoRevelado","type":"uint256"},{"internalType":"bool","name":"revelo","type":"bool"},{"internalType":"bool","name":"garantiaRetirada","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"bytes32","name":"_compromiso","type":"bytes32"},{"internalType":"bytes32","name":"_hashDocumentos","type":"bytes32"}],"name":"ofertar","outputs":[],"stateMutability":"payable","type":"function"},{"inputs":[],"name":"oraculoPrecio","outputs":[{"internalType":"contract AggregatorV3Interface","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"ownerOf","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"presupuestoMaximoCLP","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"retirarGarantia","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"uint256","name":"_montoCLP","type":"uint256"},{"internalType":"bytes32","name":"_secreto","type":"bytes32"}],"name":"revelar","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"safeTransferFrom","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"},{"internalType":"bytes","name":"data","type":"bytes"}],"name":"safeTransferFrom","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"operator","type":"address"},{"internalType":"bool","name":"approved","type":"bool"}],"name":"setApprovalForAll","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"bytes4","name":"interfaceId","type":"bytes4"}],"name":"supportsInterface","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"symbol","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"tokenURI","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"totalRevelados","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"tokenId","type":"uint256"}],"name":"transferFrom","outputs":[],"stateMutability":"nonpayable","type":"function"}];
+const FASES = ["Recepción de ofertas", "Apertura de ofertas", "Por adjudicar", "Adjudicada", "Desierta"];
+
+const params = new URLSearchParams(location.search);
+const direccion = params.get("c") || DIRECCION_CONTRATO;
+const $ = (id) => document.getElementById(id);
+const log = (m) => { $("log").textContent = `[${new Date().toLocaleTimeString()}] ${m}\n` + $("log").textContent; };
+const clp = (n) => "$" + Number(n).toLocaleString("es-CL");
+const corta = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+
+let lectura = new ethers.JsonRpcProvider(RPC_LECTURA);
+let contrato, firmante, cuenta;
+let municipio, garantia;
+
+$("bases").value = BASES;
+$("hashLocal").textContent = ethers.id(BASES);
+$("linkEtherscan").href = `https://sepolia.etherscan.io/address/${direccion}`;
+$("linkEtherscan").textContent = direccion;
+
+function claveLocal() { return `sobrecerrado:${direccion}:${cuenta}`.toLowerCase(); }
+
+// EIP-6963: detecta MetaMask aunque el navegador tenga otra billetera (por ejemplo Brave Wallet)
+const billeteras = [];
+window.addEventListener("eip6963:announceProvider", (e) => billeteras.push(e.detail));
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+function proveedor() {
+  const mm = billeteras.find((b) => b.info?.rdns === "io.metamask") || billeteras[0];
+  return mm ? mm.provider : window.ethereum;
+}
+
+async function conectar() {
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+  await new Promise((r) => setTimeout(r, 300));
+  const eth = proveedor();
+  if (!eth) { alert("No se detecta MetaMask. Abre esta página desde GitHub Pages (https)."); return; }
+  log("Solicitando conexión a la billetera…");
+  await eth.request({ method: "eth_requestAccounts" });
+  try {
+    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: SEPOLIA }] });
+  } catch (e) { log("Cambia MetaMask a la red Sepolia."); }
+  eth.on?.("accountsChanged", () => location.reload());
+  const prov = new ethers.BrowserProvider(eth);
+  firmante = await prov.getSigner();
+  cuenta = await firmante.getAddress();
+  contrato = new ethers.Contract(direccion, ABI, firmante);
+  $("cuenta").textContent = "Conectado como " + cuenta + (cuenta.toLowerCase() === municipio?.toLowerCase() ? " (municipio)" : " (oferente)");
+  const guardado = JSON.parse(localStorage.getItem(claveLocal()) || "null");
+  if (guardado) { $("montoRev").value = guardado.monto; $("secretoRev").value = guardado.secreto; }
+  log("Billetera conectada.");
+  await refrescar();
+}
+
+async function refrescar() {
+  const c = contrato || new ethers.Contract(direccion, ABI, lectura);
+  try {
+    const [obj, muni, pres, gar, cO, cA, f, n, mejor, mejorM, adj, hb] = await Promise.all([
+      c.objeto(), c.municipio(), c.presupuestoMaximoCLP(), c.garantia(), c.cierreOfertas(), c.cierreApertura(),
+      c.fase(), c.numeroOferentes(), c.mejorOferente(), c.mejorMonto(), c.adjudicatario(), c.hashBases()
+    ]);
+    municipio = muni; garantia = gar;
+    let usd = "—";
+    try { const [cent, ok] = await c.garantiaEnUSDCentavos(); if (ok) usd = "≈ US$ " + (Number(cent) / 100).toFixed(2) + " (Chainlink)"; } catch {}
+    const fecha = (t) => new Date(Number(t) * 1000).toLocaleString("es-CL");
+    const fase = Number(f);
+    $("fase").textContent = FASES[fase];
+    const items = [
+      ["Objeto", obj], ["Municipio", corta(muni)], ["Presupuesto máximo", clp(pres)],
+      ["Garantía de seriedad", ethers.formatEther(gar) + " ETH"], ["Garantía en dólares (oráculo)", usd],
+      ["Cierre de ofertas", fecha(cO)], ["Cierre de apertura", fecha(cA)], ["Oferentes", n.toString()],
+      ["Mejor oferta revelada", mejor === ethers.ZeroAddress ? "—" : clp(mejorM) + " · " + corta(mejor)],
+      ["Adjudicatario", adj === ethers.ZeroAddress ? "—" : adj],
+    ];
+    $("datos").innerHTML = items.map(([k, v]) => `<div class="kv"><small>${k}</small><b>${v}</b></div>`).join("");
+    if (hb !== ethers.id(BASES)) log("Atención: el hash de las bases del contrato no coincide con el texto de esta página.");
+
+    const filas = [];
+    for (let i = 0; i < Number(n); i++) {
+      const dir = await c.listaOferentes(i);
+      const o = await c.oferentes(dir);
+      const estado = o.revelo ? (o.garantiaRetirada ? "Reveló · garantía devuelta" : "Reveló") : (fase >= 2 ? "No reveló" : "Sellada");
+      filas.push(`<tr><td>${i + 1}</td><td>${corta(dir)}${dir === adj ? " 🏆" : ""}</td><td>${o.hashDocumentos === ethers.ZeroHash ? "—" : corta(o.hashDocumentos)}</td><td>${estado}</td><td>${o.revelo ? clp(o.montoRevelado) : "🔒 oculto"}</td></tr>`);
+    }
+    $("tabla").innerHTML = filas.join("") || `<tr><td colspan="5">Aún no hay ofertas.</td></tr>`;
+
+    const con = !!contrato;
+    const esMuni = con && cuenta.toLowerCase() === muni.toLowerCase();
+    $("btnFirmar").disabled = !con || fase !== 0 || esMuni;
+    $("btnOfertar").disabled = !con || fase !== 0 || esMuni;
+    $("btnRevelar").disabled = !con || fase !== 1;
+    $("btnAdjudicar").disabled = !con || fase !== 2;
+    $("btnRetirar").disabled = !con || fase < 3;
+    $("btnCobrar").disabled = !esMuni || fase < 3;
+  } catch (e) {
+    $("fase").textContent = "Sin contrato";
+    log("No se pudo leer el contrato. ¿Configuraste la dirección? " + (e.shortMessage || e.message));
+  }
+}
+
+async function enviar(desc, fn) {
+  try {
+    log(desc + ": esperando firma en MetaMask…");
+    const tx = await fn();
+    log(desc + ": enviada " + tx.hash);
+    await tx.wait();
+    log(desc + ": confirmada en bloque ✔");
+    await refrescar();
+  } catch (e) { log(desc + " falló: " + (e.reason || e.shortMessage || e.message)); }
+}
+
+$("btnConectar").onclick = () => conectar().catch((e) => log("Conexión rechazada o fallida: " + (e.shortMessage || e.message)));
+$("btnFirmar").onclick = () => enviar("Firma de bases", () => contrato.firmarBases(ethers.id(BASES)));
+
+$("btnOfertar").onclick = async () => {
+  const monto = $("monto").value.trim();
+  if (!/^[0-9]+$/.test(monto) || monto === "0") { alert("Ingresa un monto en pesos (solo números)."); return; }
+  let hashDocs = ethers.ZeroHash;
+  const archivo = $("docs").files[0];
+  if (archivo) hashDocs = ethers.keccak256(new Uint8Array(await archivo.arrayBuffer()));
+  const secreto = ethers.hexlify(ethers.randomBytes(32));
+  // Se calcula localmente: el monto y el secreto nunca salen del navegador antes de revelar.
+  const compromiso = ethers.solidityPackedKeccak256(["address", "address", "uint256", "bytes32"], [direccion, cuenta, monto, secreto]);
+  const comprobante = { contrato: direccion, oferente: cuenta, monto, secreto, compromiso, hashDocumentos: hashDocs };
+  localStorage.setItem(claveLocal(), JSON.stringify(comprobante));
+  const blob = new Blob([JSON.stringify(comprobante, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "comprobante-oferta.json"; a.click();
+  $("montoRev").value = monto; $("secretoRev").value = secreto;
+  await enviar("Oferta sellada", () => contrato.ofertar(compromiso, hashDocs, { value: garantia }));
+};
+
+$("btnRevelar").onclick = () => enviar("Revelación", () => contrato.revelar($("montoRev").value.trim(), $("secretoRev").value.trim()));
+$("btnAdjudicar").onclick = () => enviar("Adjudicación", () => contrato.adjudicar());
+$("btnRetirar").onclick = () => enviar("Retiro de garantía", () => contrato.retirarGarantia());
+$("btnCobrar").onclick = () => enviar("Cobro de garantías", () => contrato.cobrarGarantiasNoReveladas());
+
+refrescar();
+setInterval(refrescar, 20000);
+</script>
+</body>
+</html>

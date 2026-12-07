@@ -1,0 +1,10 @@
+BASES DE LICITACIÓN PÚBLICA (CASO SIMULADO) - VERSIÓN 1
+Mandante: Municipalidad de Ejemplo.
+Objeto: Reparación de 1.200 m2 de veredas en la Villa Los Aromos.
+Presupuesto máximo: $45.000.000 (IVA incluido).
+Garantía de seriedad de la oferta: 0,001 ETH por oferente, devuelta a quien revele su oferta.
+Modalidad: oferta sellada. Cada oferente envía solo el hash de su oferta y la revela en el periodo de apertura.
+Criterio de adjudicación: menor precio dentro del presupuesto. Empate: gana quien reveló primero.
+Inadmisibilidad: ofertas sobre el presupuesto máximo o en cero.
+Sanción por no revelar: pérdida de la garantía a favor del mandante.
+Datos personales: los antecedentes del proveedor se mantienen fuera de la cadena; solo se registra su hash.
